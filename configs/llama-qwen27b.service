@@ -1,0 +1,30 @@
+[Unit]
+Description=llama.cpp: Qwen3.8-27B UD-Q4_K_XL + MTP n=3 p_min=0.75 (OpenAI API on :8080)
+After=network-online.target nvidia-persistenced.service olares-perfmode.service
+Wants=network-online.target
+
+[Service]
+User=olares
+Group=olares
+# Fastest measured dense 27B setup on RTX 5090M 24 GB (2026-11-28, llama.cpp b12830):
+# 80.3 tok/s greedy (93.3% MTP accept) / 79.5 tok/s sampling (88.3% accept), 18.0 GiB VRAM.
+# Uncomment --mmproj for Vision or --lora for the Hermes Agent LoRA adapter.
+ExecStart=/opt/llama.cpp/build/bin/llama-server \
+  --model /srv/models/Qwen3.8-27B-GGUF/Qwen3.8-27B-UD-Q4_K_XL.gguf \
+  --alias qwen3.8-27b \
+  -md /srv/models/Qwen3.8-27B-GGUF/MTP/mtp-Qwen3.8-27B-Q4_0.gguf -ngld 999 \
+  --spec-type draft-mtp --spec-draft-n-max 3 --spec-draft-p-min 0.75 \
+  --jinja --ctx-size 131072 --batch-size 2048 --ubatch-size 2048 --parallel 1 \
+  --n-gpu-layers 999 --fit off --flash-attn on \
+  --cache-type-k q8_0 --cache-type-v q8_0 --cache-ram 16384 \
+  --threads 4 \
+  --host 0.0.0.0 --port 8080 --api-key-file /etc/llama/api-key --metrics
+  # Optional Vision: --mmproj /srv/models/Qwen3.8-27B-GGUF/mmproj-F16.gguf
+  # Optional Hermes Agent LoRA: --lora /srv/models/Qwen3.8-27B-hermes-adapted-GGUF/Qwen3.8-27B-hermes-lora-F16.gguf
+Restart=on-failure
+RestartSec=10
+LimitMEMLOCK=infinity
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
